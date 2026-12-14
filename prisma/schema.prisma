@@ -1,0 +1,416 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum SchoolLevel {
+  SD
+  SMP
+  MA
+  SMA
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  ADMIN
+  KIOSK
+  TEACHER
+  COUNSELOR
+  STUDENT
+}
+
+enum Gender {
+  LAKI_LAKI
+  PEREMPUAN
+}
+
+enum MediaType {
+  DEFAULT
+  IMAGE
+  VIDEO
+}
+
+enum ActivityCategory {
+  AKADEMIK
+  NON_AKADEMIK
+  PRESTASI
+}
+
+enum ResetRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum CheckInStatus {
+  TEPAT_WAKTU
+  TERLAMBAT
+  IZIN
+  SAKIT
+}
+
+enum CheckOutStatus {
+  BELUM_PULANG
+  PULANG_SESUAI_JADWAL
+  PULANG_CEPAT
+}
+
+enum AttitudeLevel {
+  SANGAT_BAIK
+  BAIK
+  PERLU_BIMBINGAN
+}
+
+enum BullyingCategory {
+  FISIK
+  VERBAL
+  SIBER
+  PENGUCILAN
+}
+
+enum UrgencyLevel {
+  RENDAH
+  SEDANG
+  TINGGI
+  DARURAT
+}
+
+enum ReportStatus {
+  DITERIMA
+  INVESTIGASI
+  PENDAMPINGAN_BK
+  SELESAI
+}
+
+model School {
+  id              String    @id @default(cuid())
+  code            String    @unique
+  name            String
+  shortName       String
+  level           SchoolLevel
+  nagari          String
+  kecamatan       String    @default("IV Koto")
+  kabupaten       String    @default("Agam")
+  provinsi        String    @default("Sumatera Barat")
+  address         String
+  motto           String
+  profileSummary  String    @default("")
+  locationCoords  String?
+  logoUrl         String?
+  loginBgUrl      String?
+  loginBgType     MediaType @default(DEFAULT)
+  dashboardBgUrl  String?
+  dashboardBgType MediaType @default(DEFAULT)
+  accentColor     String    @default("#065F46")
+  cutoffTime      String    @default("07:30:00") // HH:MM:SS precision
+  dismissalTime   String    @default("14:00:00") // HH:MM:SS precision
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  users           User[]
+  attendances     Attendance[]
+  courses         Course[]
+  dailyLogs       DailyLog[]
+  bullyingReports BullyingReport[]
+  activities      SchoolActivity[]
+  resetRequests   ResetRequest[]
+  studentRegReqs  StudentRegistrationRequest[]
+  chatRooms       ChatRoom[]
+  meetingRooms    MeetingRoom[]
+}
+
+model SchoolActivity {
+  id          String           @id @default(cuid())
+  schoolId    String
+  school      School           @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  category    ActivityCategory
+  title       String
+  description String
+  eventDate   String
+  location    String?
+  photoUrl    String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+}
+
+model User {
+  id             String   @id @default(cuid())
+  schoolId       String
+  school         School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  role           UserRole
+  name           String
+  identifier     String   @unique // Username, NISN, NIP, or Email
+  password       String
+  gender         Gender   @default(LAKI_LAKI)
+  className      String?
+  faceRegistered Boolean  @default(false)
+  facePhotoUrl   String?
+  facePhotoLeft  String?
+  facePhotoRight String?
+  faceEncoding   String?  @unique // 1 Face = 1 Account biometric signature
+  faceDescriptor String?  // JSON 128-d float vector extracted from 3 angles
+  faceAngles     Int      @default(0) // 0..3 angles verified
+  createdAt      DateTime @default(now())
+
+  attendances    Attendance[]
+  taughtCourses  Course[]         @relation("TeacherCourses")
+  submissions    Submission[]
+  dailyLogs      DailyLog[]
+  reportsCreated BullyingReport[] @relation("ReporterReports")
+}
+
+model ResetRequest {
+  id                    String             @id @default(cuid())
+  schoolId              String
+  school                School             @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  userId                String?
+  currentIdentifier     String
+  fullName              String
+  requestedUsername     String?
+  requestedPasswordHash String?
+  reason                String?
+  status                ResetRequestStatus @default(PENDING)
+  reviewedBy            String?
+  reviewedAt            DateTime?
+  createdAt             DateTime           @default(now())
+  updatedAt             DateTime           @updatedAt
+}
+
+model StudentRegistrationRequest {
+  id           String             @id @default(cuid())
+  schoolId     String
+  school       School             @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  fullName     String
+  nisn         String
+  className    String
+  gender       Gender             @default(LAKI_LAKI)
+  passwordHash String
+  status       ResetRequestStatus @default(PENDING)
+  reviewedBy   String?
+  reviewedAt   DateTime?
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+}
+
+model SystemRelease {
+  id           String   @id @default(cuid())
+  version      String   @unique
+  channel      String   @default("production")
+  releaseNotes String
+  forceUpdate  Boolean  @default(false)
+  publishedBy  String   @default("Dafa Novran Hasjrullah")
+  publishedAt  DateTime @default(now())
+}
+
+model Attendance {
+  id             String         @id @default(cuid())
+  schoolId       String
+  school         School         @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  studentId      String
+  student        User           @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  date           String         // YYYY-MM-DD
+  checkInTime    String?        // HH:MM:SS
+  checkInStatus  CheckInStatus?
+  lateSeconds    Int            @default(0)
+  checkOutTime   String?        // HH:MM:SS
+  checkOutStatus CheckOutStatus @default(BELUM_PULANG)
+  gateLabel      String         @default("Gerbang Utama Sekolah")
+  confidence     Float          @default(98.5)
+  livenessPassed Boolean        @default(true)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  @@unique([studentId, date])
+}
+
+model Course {
+  id          String       @id @default(cuid())
+  schoolId    String
+  school      School       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  teacherId   String
+  teacher     User         @relation("TeacherCourses", fields: [teacherId], references: [id], onDelete: Cascade)
+  title       String
+  subject     String
+  className   String
+  description String
+  createdAt   DateTime     @default(now())
+
+  materials   Material[]
+  assignments Assignment[]
+}
+
+model Material {
+  id        String   @id @default(cuid())
+  courseId  String
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title     String
+  content   String
+  videoUrl  String?
+  docUrl    String?
+  createdAt DateTime @default(now())
+}
+
+model Assignment {
+  id          String       @id @default(cuid())
+  courseId    String
+  course      Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title       String
+  description String
+  dueDate     String
+  maxScore    Int          @default(100)
+  createdAt   DateTime     @default(now())
+
+  submissions Submission[]
+}
+
+model Submission {
+  id            String     @id @default(cuid())
+  assignmentId  String
+  assignment    Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  studentId     String
+  student       User       @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  answerText    String
+  attachmentUrl String?
+  photoUrl      String?
+  score         Int?
+  feedback      String?
+  submittedAt   DateTime   @default(now())
+  gradedAt      DateTime?
+}
+
+model DailyLog {
+  id          String        @id @default(cuid())
+  schoolId    String
+  school      School        @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  studentId   String
+  student     User          @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  date        String        // YYYY-MM-DD
+  attitude    AttitudeLevel @default(BAIK)
+  teacherNote String
+  authorName  String
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@unique([studentId, date])
+}
+
+model BullyingReport {
+  id           String           @id @default(cuid())
+  trackingCode String           @unique
+  schoolId     String
+  school       School           @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  reporterId   String?
+  reporter     User?            @relation("ReporterReports", fields: [reporterId], references: [id], onDelete: SetNull)
+  isAnonymous  Boolean          @default(true)
+  category     BullyingCategory
+  location     String
+  urgency      UrgencyLevel
+  chronology   String
+  evidenceUrl  String?
+  status       ReportStatus     @default(DITERIMA)
+  bkNotes      String?
+  publicReply  String?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+}
+
+enum ChatRoomType {
+  SCHOOL_FORUM
+  CLASS_GROUP
+  STAFF_ROOM
+  CROSS_NAGARI
+  DIRECT
+  MEETING_CHAT
+}
+
+enum MeetingTarget {
+  SELURUH_SEKOLAH
+  KELAS_TERTENTU
+  RAPAT_PIMPINAN
+  LINTAS_NAGARI
+}
+
+enum MeetingStatus {
+  LIVE
+  SCHEDULED
+  ENDED
+}
+
+model ChatRoom {
+  id             String        @id @default(cuid())
+  schoolId       String?
+  school         School?       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  type           ChatRoomType  @default(SCHOOL_FORUM)
+  name           String
+  description    String?
+  className      String?
+  dmParticipantA String?
+  dmParticipantB String?
+  createdById    String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  messages       ChatMessage[]
+}
+
+model ChatMessage {
+  id             String   @id @default(cuid())
+  roomId         String
+  room           ChatRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  schoolId       String?
+  senderId       String
+  senderName     String
+  senderRole     UserRole @default(STUDENT)
+  content        String
+  attachmentUrl  String?
+  attachmentName String?
+  replyToId      String?
+  replyToSender  String?
+  replyToPreview String?
+  isPinned       Boolean  @default(false)
+  readBy         String   @default("[]") // JSON array of userIds who have read this message
+  createdAt      DateTime @default(now())
+}
+
+model MeetingRoom {
+  id             String               @id @default(cuid())
+  schoolId       String
+  school         School               @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  code           String               @unique
+  title          String
+  description    String?
+  targetAudience MeetingTarget        @default(SELURUH_SEKOLAH)
+  targetClass    String?
+  hostId         String
+  hostName       String
+  status         MeetingStatus        @default(LIVE)
+  scheduledAt    String?
+  startedAt      DateTime             @default(now())
+  endedAt        DateTime?
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+
+  participants   MeetingParticipant[]
+}
+
+model MeetingParticipant {
+  id              String      @id @default(cuid())
+  roomId          String
+  room            MeetingRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  userId          String
+  userName        String
+  userRole        UserRole    @default(STUDENT)
+  isMuted         Boolean     @default(false)
+  isCameraOff     Boolean     @default(false)
+  isHandRaised    Boolean     @default(false)
+  isScreenSharing Boolean     @default(false)
+  joinedAt        DateTime    @default(now())
+  lastSeenAt      DateTime    @default(now())
+
+  @@unique([roomId, userId])
+}
