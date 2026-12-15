@@ -1,5 +1,5 @@
 const path = require("path");
-const { createRequestHandler } = require("@expo/server/adapter/vercel");
+const { createRequestHandler } = require("expo-server/adapter/vercel");
 
 module.exports = createRequestHandler({
   build: path.join(process.cwd(), "dist/server"),
