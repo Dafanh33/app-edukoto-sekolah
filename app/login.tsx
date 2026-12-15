@@ -556,7 +556,7 @@ export default function LoginScreen() {
               >
                 <Plus size={13} color="#B45309" />
                 <Text className="text-amber-900 text-[11px] font-bold">
-                  + Tambahkan Sekolah
+                  Tambahkan Sekolah
                 </Text>
               </Pressable>
             </View>
